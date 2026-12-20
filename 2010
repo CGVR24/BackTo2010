@@ -1,0 +1,555 @@
+.github/workflows/build.yml
+name: Build Back To 2010 APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android tools
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+      - name: Create Android game
+        run: |
+          mkdir -p assets src/com/timeloop/game classes dex
+
+          cat > AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+              package="com.timeloop.game"
+              android:versionCode="1"
+              android:versionName="0.1">
+
+              <uses-sdk android:minSdkVersion="24"
+                  android:targetSdkVersion="34"/>
+
+              <application
+                  android:label="Back to 2010"
+                  android:allowBackup="false"
+                  android:theme="@android:style/Theme.Material.NoActionBar">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:screenOrientation="portrait"
+                      android:exported="true">
+
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > src/com/timeloop/game/MainActivity.java <<'EOF'
+          package com.timeloop.game;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebView;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
+          import android.graphics.Color;
+
+          public class MainActivity extends Activity {
+              @Override
+              public void onCreate(Bundle state) {
+                  super.onCreate(state);
+
+                  WebView game = new WebView(this);
+                  game.setBackgroundColor(Color.rgb(11,16,32));
+
+                  WebSettings settings = game.getSettings();
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+                  settings.setAllowContentAccess(false);
+                  settings.setBlockNetworkLoads(true);
+
+                  game.setWebChromeClient(new WebChromeClient());
+
+                  setContentView(game);
+                  game.loadUrl("file:///android_asset/index.html");
+              }
+          }
+          EOF
+
+          cat > assets/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html>
+          <head>
+          <meta charset="UTF-8">
+          <meta name="viewport"
+            content="width=device-width, initial-scale=1">
+          <style>
+          *{box-sizing:border-box}
+          body{
+            margin:0;
+            background:#0b1020;
+            color:#f3f6ff;
+            font-family:Arial,sans-serif;
+          }
+          main{
+            max-width:620px;
+            margin:auto;
+            padding:17px;
+          }
+          h1{
+            font-size:28px;
+            margin:7px 0;
+            font-weight:900;
+            letter-spacing:-1px;
+          }
+          h1 span{color:#55c4ff}
+          h2{margin:8px 0;font-size:24px}
+          .date{
+            color:#ffc55c;
+            font-size:12px;
+            font-weight:bold;
+            letter-spacing:1.5px;
+          }
+          .stats{
+            display:grid;
+            grid-template-columns:1fr 1fr;
+            gap:8px;
+            margin:14px 0;
+          }
+          .stat{
+            background:#19243c;
+            border:1px solid #293955;
+            padding:11px;
+            border-radius:13px;
+            font-size:14px;
+            font-weight:bold;
+          }
+          .art{
+            overflow:hidden;
+            border-radius:19px;
+            background:#253552;
+            box-shadow:0 8px 24px #0004;
+          }
+          svg{display:block;width:100%}
+          .story{
+            margin:15px 0;
+            padding:17px;
+            background:#151f35;
+            border:1px solid #263854;
+            border-radius:18px;
+          }
+          p{
+            font-size:17px;
+            line-height:1.55;
+            color:#d7e1f7;
+            white-space:pre-line;
+          }
+          button{
+            width:100%;
+            padding:16px;
+            margin-bottom:10px;
+            border:1px solid #395c97;
+            border-radius:14px;
+            background:linear-gradient(120deg,#224a86,#20385f);
+            color:white;
+            font-size:16px;
+            font-weight:bold;
+            text-align:left;
+            cursor:pointer;
+          }
+          button:active{
+            transform:scale(.98);
+            background:#3273d5;
+          }
+          input{
+            padding:16px;
+            width:100%;
+            border-radius:12px;
+            background:#0c1528;
+            color:white;
+            border:1px solid #4374ae;
+            font-size:17px;
+            margin:14px 0;
+          }
+          .small{
+            text-align:center;
+            font-size:12px;
+            color:#8194b6;
+            margin:12px 0;
+          }
+          .reset{
+            background:#182338;
+            border:1px solid #33415b;
+            text-align:center;
+            font-size:13px;
+          }
+          .person{
+            animation:breathe 3s ease-in-out infinite;
+            transform-origin:center bottom;
+          }
+          @keyframes breathe{
+            50%{transform:translateY(-2px)}
+          }
+          </style>
+          </head>
+          <body>
+          <main id="game"></main>
+          <script>
+          const root=document.getElementById('game');
+
+          function fresh(){
+            return {
+              scene:0,name:'Alex',
+              cash:50,btc:0,subs:0,
+              family:75,friend:50,
+              changes:0,creator:false
+            };
+          }
+
+          let s=fresh();
+
+          try{
+            const saved=localStorage.getItem('timeline01');
+            if(saved)s=JSON.parse(saved);
+          }catch(e){}
+
+          function save(){
+            try{
+              localStorage.setItem(
+                'timeline01',JSON.stringify(s)
+              );
+            }catch(e){}
+          }
+
+          function number(n){
+            return Math.floor(n).toLocaleString('en-US');
+          }
+
+          function art(place){
+            let backdrop='';
+
+            if(place==='city'){
+              backdrop=`
+              <rect width="360" height="220" fill="#9cdeff"/>
+              <circle cx="295" cy="40" r="23" fill="#ffe193"/>
+              <rect x="8" y="65" width="68" height="120"
+                fill="#57779b"/>
+              <rect x="85" y="22" width="76" height="165"
+                fill="#7497bd"/>
+              <rect x="214" y="61" width="68" height="125"
+                fill="#547da7"/>
+              <rect x="290" y="35" width="70" height="155"
+                fill="#829ec1"/>
+              ${[20,45,98,124,225,250,300,330].map(x=>
+                [78,105,132].map(y=>
+                  `<rect x="${x}" y="${y}" width="13"
+                   height="17" rx="2" fill="#def5ff"/>`
+                ).join('')
+              ).join('')}
+              <rect y="168" width="360" height="52"
+                fill="#596678"/>
+              <path d="M0 194H360" stroke="#ffdf84"
+                stroke-width="4" stroke-dasharray="24 15"/>`;
+            }else if(place==='school'){
+              backdrop=`
+              <rect width="360" height="220" fill="#e9d8af"/>
+              <rect x="25" y="15" width="310" height="120"
+                rx="6" fill="#aa7546"/>
+              <rect x="32" y="22" width="296" height="106"
+                fill="#326954"/>
+              <text x="180" y="60" text-anchor="middle"
+                font-size="23" fill="white">CLASS OF 2012</text>
+              <text x="180" y="95" text-anchor="middle"
+                font-size="16" fill="#dcefe3">X + Y = 42</text>
+              <rect y="158" width="360" height="62"
+                fill="#bc875c"/>
+              <rect x="5" y="140" width="100" height="25"
+                fill="#87502e"/>
+              <rect x="250" y="140" width="100" height="25"
+                fill="#87502e"/>`;
+            }else if(place==='mansion'){
+              backdrop=`
+              <rect width="360" height="220" fill="#99deff"/>
+              <circle cx="310" cy="34" r="23" fill="#ffdc6c"/>
+              <rect y="140" width="360" height="80"
+                fill="#65b66b"/>
+              <rect x="35" y="60" width="290" height="110"
+                fill="#fff0d5"/>
+              <path d="M15 62L180 5L345 62Z"
+                fill="#75473e"/>
+              <rect x="150" y="95" width="60" height="75"
+                fill="#724a37"/>
+              <rect x="60" y="85" width="55" height="50"
+                fill="#75b5d6"/>
+              <rect x="245" y="85" width="55" height="50"
+                fill="#75b5d6"/>
+              <rect x="120" y="65" width="13" height="105"
+                fill="white"/>
+              <rect x="227" y="65" width="13" height="105"
+                fill="white"/>
+              <path d="M140 170H220L255 220H105Z"
+                fill="#dbc9b3"/>`;
+            }else{
+              backdrop=`
+              <rect width="360" height="220" fill="#bcd6bf"/>
+              ${Array.from({length:16},(_,i)=>
+                `<rect x="${i*24}" width="3"
+                height="170" fill="#b4ceb9"/>`
+              ).join('')}
+              <rect y="164" width="360" height="56"
+                fill="#aa7450"/>
+              <path d="M0 180H360M0 202H360"
+                stroke="#895d42" stroke-width="2"/>
+              <rect x="18" y="20" width="95" height="85"
+                rx="4" fill="white"/>
+              <rect x="24" y="26" width="83" height="73"
+                fill="#91d8fa"/>
+              <circle cx="85" cy="44" r="12"
+                fill="#ffdd72"/>
+              <path d="M24 90Q60 45 107 84V99H24Z"
+                fill="#70b663"/>
+              <path d="M66 25V100M22 62H110"
+                stroke="white" stroke-width="5"/>
+              <rect x="14" y="135" width="116" height="44"
+                rx="6" fill="#704831"/>
+              <rect x="14" y="124" width="116" height="38"
+                rx="8" fill="#477fc9"/>
+              <rect x="19" y="118" width="48" height="20"
+                rx="7" fill="#f5f4e8"/>
+              <rect x="221" y="120" width="130" height="10"
+                fill="#845133"/>
+              <rect x="230" y="130" width="9" height="48"
+                fill="#704531"/>
+              <rect x="330" y="130" width="9" height="48"
+                fill="#704531"/>
+              <rect x="242" y="55" width="91" height="59"
+                rx="5" fill="#263040"/>
+              <rect x="247" y="60" width="81" height="47"
+                fill="#2c78b9"/>
+              <path d="M247 93L328 68V87L247 106Z"
+                fill="#4c9fda"/>
+              <rect x="283" y="112" width="8" height="8"
+                fill="#333847"/>
+              <rect x="243" y="132" width="27" height="42"
+                rx="3" fill="#273043"/>
+              <circle cx="256" cy="164" r="3"
+                fill="#66eeaf"/>`;
+            }
+
+            return `<div class="art">
+              <svg viewBox="0 0 360 220"
+                xmlns="http://www.w3.org/2000/svg">
+                ${backdrop}
+                <ellipse cx="180" cy="208" rx="45"
+                  ry="7" fill="#000" opacity=".17"/>
+                <g class="person">
+                  <rect x="159" y="150" width="19"
+                    height="52" rx="6" fill="#29477a"/>
+                  <rect x="182" y="150" width="19"
+                    height="52" rx="6" fill="#29477a"/>
+                  <rect x="153" y="195" width="26"
+                    height="12" rx="5" fill="#263348"/>
+                  <rect x="181" y="195" width="26"
+                    height="12" rx="5" fill="#263348"/>
+                  <path d="M151 102Q141 116 141 150"
+                    stroke="#efb78f" stroke-width="13"
+                    stroke-linecap="round" fill="none"/>
+                  <path d="M209 102Q219 116 219 150"
+                    stroke="#efb78f" stroke-width="13"
+                    stroke-linecap="round" fill="none"/>
+                  <rect x="171" y="78" width="18"
+                    height="23" rx="6" fill="#e2a77e"/>
+                  <path d="M159 92L145 98L131 119L149 128
+                    L154 118V161H206V118L211 128L229 119
+                    L215 98L201 92Q180 111 159 92Z"
+                    fill="#347de3"/>
+                  <path d="M170 119L180 129L190 119"
+                    stroke="white" stroke-width="5"
+                    fill="none"/>
+                  <circle cx="149" cy="59" r="8"
+                    fill="#efb78f"/>
+                  <circle cx="211" cy="59" r="8"
+                    fill="#efb78f"/>
+                  <rect x="150" y="21" width="60"
+                    height="68" rx="27" fill="#fac49a"/>
+                  <path d="M149 53Q137 20 163 13
+                    Q184 2 200 15Q221 23 210 53
+                    L202 34Q178 45 159 32Z"
+                    fill="#503326"/>
+                  <ellipse cx="168" cy="54" rx="6"
+                    ry="8" fill="white"/>
+                  <ellipse cx="192" cy="54" rx="6"
+                    ry="8" fill="white"/>
+                  <circle cx="169" cy="55" r="3.5"
+                    fill="#392a24"/>
+                  <circle cx="191" cy="55" r="3.5"
+                    fill="#392a24"/>
+                  <path d="M161 42Q168 38 174 42
+                    M186 42Q192 38 199 42"
+                    fill="none" stroke="#503326"
+                    stroke-width="3" stroke-linecap="round"/>
+                  <path d="M169 69Q180 81 191 69Z"
+                    fill="white" stroke="#9b5146"
+                    stroke-width="2"/>
+                </g>
+              </svg>
+            </div>`;
+          }
+
+          function button(label,action){
+            const b=document.createElement('button');
+            b.textContent=label;
+            b.onclick=action;
+            root.appendChild(b);
+            return b;
+          }
+
+          function choice(label,next,effect){
+            button(label,()=>{
+              if(effect)effect();
+              s.family=Math.max(0,Math.min(100,s.family));
+              s.friend=Math.max(0,Math.min(100,s.friend));
+              s.scene=next;
+              save();
+              render();
+            });
+          }
+
+          function story(date,title,body,place='room'){
+            root.innerHTML=`
+              <h1>BACK TO <span>2010</span></h1>
+              <div class="date">${date}</div>
+              <div class="stats">
+                <div class="stat">💵 $${number(s.cash)}</div>
+                <div class="stat">₿ ${number(s.btc)} BTC</div>
+                <div class="stat">❤️ Family ${s.family}</div>
+                <div class="stat">🤝 Friends ${s.friend}</div>
+                <div class="stat">🎥 ${number(s.subs)} subs</div>
+                <div class="stat">🦋 Changes ${s.changes}</div>
+              </div>
+              ${art(place)}
+              <div class="story">
+                <div class="date">YOUR SECOND CHANCE</div>
+                <h2>${title}</h2>
+                <p id="narrative"></p>
+              </div>`;
+            document.getElementById('narrative').textContent=body;
+          }
+
+          function reset(){
+            if(confirm('Erase this timeline and start again?')){
+              s=fresh();
+              save();
+              render();
+            }
+          }
+
+          function finish(title,body){
+            story('AUGUST 15, 2026 • ENDING',
+              title,body,
+              s.cash>=1000000?'mansion':'city');
+            button('🔁 Start another timeline',()=>{
+              s=fresh();
+              save();
+              render();
+            });
+          }
+
+          function render(){
+            window.scrollTo(0,0);
+
+            switch(s.scene){
+              case 0:
+                root.innerHTML=`
+                  <div class="date">A TIME TRAVEL STORY</div>
+                  <h1>BACK TO <span>2010</span></h1>
+                  ${art('room')}
+                  <div class="story">
+                    <h2>A Second Chance</h2>
+                    <p>What if you could live your life again,
+                    knowing everything you know today?</p>
+                    <input id="name" maxlength="18"
+                      placeholder="Enter your name">
+                  </div>`;
+                button('▶ Begin my story',()=>{
+                  s.name=document.getElementById('name')
+                    .value.trim()||'Alex';
+                  s.scene=1;
+                  save();
+                  render();
+                });
+                break;
+
+              case 1:
+                story('AUGUST 15, 2026 • 11:59 PM',
+                  'One Last Wish',
+                  `You're 32 years old, ${s.name}.\n\nYour bank account is almost empty. You hate your job. You barely speak to your childhood friends anymore.\n\nYou find an old photograph from 2010.\n\n"If only I could do it all again..."\n\nYou close your eyes.`);
+                choice('🌙 Go to sleep',2);
+                break;
+
+              case 2:
+                story('AUGUST 16, 2010 • 7:30 AM',
+                  'The Awakening',
+                  `Your old alarm clock is ringing.\n\nYour smartphone is gone. Your childhood computer is back.\n\nYou look in the mirror.\n\nYOU ARE SIXTEEN AGAIN!\n\nYour computer confirms the date: August 16, 2010.\n\nYou have $50 and sixteen years of future knowledge.`);
+                choice('₿ Buy $40 worth of Bitcoin',3,()=>{
+                  s.cash-=40;
+                  s.btc=500;
+                  s.changes++;
+                });
+                choice('🎥 Start a YouTube channel',4,()=>{
+                  s.creator=true;
+                  s.changes++;
+                });
+                choice('❤️ Go downstairs to Mom',5,()=>{
+                  s.family+=20;
+                });
+                choice('🤫 Tell my best friend',6);
+                break;
+
+              case 3:
+                story('AUGUST 17, 2010',
+                  'The Secret Investment',
+                  'In this version of the past, $40 gets you 500 Bitcoin.\n\nYour friend Noah thinks you wasted your money.\n\nYou remember what could happen in the future. But will history repeat itself?');
+                choice('🔒 Keep everything secret',7,()=>{
+                  s.friend-=10;
+                });
+                choice('🤝 Give Noah 100 Bitcoin',7,()=>{
+                  s.btc-=100;
+                  s.friend+=40;
+                  s.changes++;
+                });
+                choice('🎥 Make a video about Bitcoin',7,()=>{
+                  s.creator=true;
+                  s.subs+=4500;
+                  s.changes+=2;
+                });
+                break;
+
+              case 4:
+                story('AUGUST 21, 2010',
+                  'My First Upload',
+                  'You borrowed Dad’s old camera and uploaded a video using editing techniques from 2026.\n\nThe next morning it has 15,000 views!\n\nWhat kind of creator will you become?');
+                choice('🎮 Gaming videos',7,()=>{
+                  s.subs=15000;
+                  s.cash+=100;
+                });
+                choice('🔮 Predict future inventions',7,()=>{
+                  s.subs=50000;
+                  s.changes+=3;
+                });
+                choice('👨‍👩‍👦 Family comedy videos',7,()=>{
+                  s.
